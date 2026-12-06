@@ -113,3 +113,8 @@
   .aurora i, .sky span, .hearts span, .ringDash, .clock > b, .flipCard, .bob, .pulseRing, .today, .metTitle, .fall, .note, .lbCard { animation: none !important; }
   .tile { opacity: 1; transform: none; transition: none; }
 }
+
+/* anniversary letter marker on the 11.12 tile */
+.letterMark { position: absolute; top: 12px; right: 12px; z-index: 3; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: rgba(20, 5, 10, .8); font-size: 16px; opacity: .85; }
+.letterReady { animation: letterBob 1.6s ease-in-out infinite; box-shadow: 0 0 16px rgba(255, 92, 154, .8); }
+@keyframes letterBob { 50% { transform: translateY(-4px) scale(1.12); } }

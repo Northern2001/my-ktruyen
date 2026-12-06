@@ -1,8 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { buildSlots, countdownStart, daysUntilMeet, meetDate, timeParts, type CountdownSlot } from "@/lib/countdown";
 import { sitePath } from "@/lib/site-path";
+import { isLetterUnlocked, letterDate } from "@/lib/love-letter";
+import { LoveLetter } from "../LoveLetter";
 import { CountdownPlayer } from "./CountdownPlayer";
 import styles from "./Countdown.module.css";
 
@@ -49,6 +51,8 @@ const hearts = Array.from({ length: 14 }, (_, i) => ({
   x: rnd(i, 7) * 100, s: 12 + rnd(i, 8) * 20, d: rnd(i, 9) * -18, t: 14 + rnd(i, 10) * 14,
 }));
 
+const subscribeNever = () => () => {};
+
 type Burst = { id: number; x: number; y: number };
 
 export function Countdown() {
@@ -56,6 +60,12 @@ export function Countdown() {
   const [open, setOpen] = useState<number | null>(null);
   const [bursts, setBursts] = useState<Burst[]>([]);
   const [seen, setSeen] = useState<Set<number>>(new Set());
+  // null until the letter is opened or closed by hand, so the Discord link
+  // (?letter=1) opens it on its own. `?letter=preview` shows it early in dev only.
+  const [letterOverride, setLetterOverride] = useState<boolean | null>(null);
+  const search = useSyncExternalStore(subscribeNever, () => window.location.search, () => "");
+  const letterFlag = new URLSearchParams(search).get("letter");
+  const isPreview = letterFlag === "preview" && process.env.NODE_ENV !== "production";
   const gridRef = useRef<HTMLElement>(null);
   const burstId = useRef(0);
 
@@ -123,6 +133,9 @@ export function Countdown() {
 
   const ring = 2 * Math.PI * 92;
   const todayIndex = slots.findIndex((s) => s.isToday);
+  const letterIndex = slots.findIndex((s) => slotDate(s).getTime() === letterDate.getTime());
+  const letterReady = (now !== null && isLetterUnlocked(now)) || isPreview;
+  const isLetterOpen = letterOverride ?? (isPreview || (letterFlag === "1" && letterReady));
   const openSlot = open === null ? null : slots[open];
 
   return (
@@ -240,12 +253,15 @@ export function Countdown() {
                 data-i={i}
                 className={`${styles.tile} ${state} ${seen.has(i) ? styles.in : ""}`}
                 style={{ ["--r" as string]: `${((i * 7) % 9) - 4}deg`, ["--d" as string]: `${(i % 6) * 60}ms` }}
-                onClick={() => setOpen(i)}
+                onClick={() => (i === letterIndex && letterReady ? setLetterOverride(true) : setOpen(i))}
                 aria-label={`Ngày ${fmtDate(slotDate(s))}, còn ${s.daysLeft} ngày`}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={sitePath(s.src)} alt="" loading="lazy" decoding="async" />
                 {s.isToday && !arrived && <em className={styles.badge}>HÔM NAY</em>}
+                {i === letterIndex && (
+                  <span className={`${styles.letterMark} ${letterReady ? styles.letterReady : ""}`} aria-hidden>💌</span>
+                )}
                 <span className={styles.cap}>{pad(slotDate(s).getDate())}.{pad(slotDate(s).getMonth() + 1)}</span>
                 {!s.passed && !s.isToday && <span className={styles.num}><small>{s.daysLeft}</small><b>ngày</b></span>}
                 <i className={styles.shine} />
@@ -282,6 +298,8 @@ export function Countdown() {
           <button type="button" className={styles.lbClose} onClick={() => setOpen(null)} aria-label="Đóng">✕</button>
         </div>
       )}
+
+      {isLetterOpen && <LoveLetter onClose={() => setLetterOverride(false)} />}
 
       <CountdownPlayer />
     </main>

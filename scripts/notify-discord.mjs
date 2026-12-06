@@ -110,7 +110,8 @@ const res = await fetch(webhook, {
   headers: { "Content-Type": "application/json" },
   body: JSON.stringify({
     embeds: [{
-      title: `💗 MKT · ngày ${fmt(today)}`,
+      title: letterToday ? "💌 Hôm nay có một bức thư dành cho em" : `💗 MKT · ngày ${fmt(today)}`,
+      ...(letterToday ? { url: letterUrl } : {}),
       color: 0xff4fa3,
       fields,
       timestamp: new Date().toISOString(),
