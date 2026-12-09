@@ -1,0 +1,26 @@
+name: Notify Wrapped update
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - src/lib/wrapped-data.json
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Send Wrapped update to Discord
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: node scripts/notify-wrapped.mjs

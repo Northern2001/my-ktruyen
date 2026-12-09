@@ -105,6 +105,10 @@ try {
   }
 } catch {}
 
+// Bức thư kỷ niệm mở khoá ngày 11/12/2026 (src/lib/love-letter.ts).
+const letterToday = today === utc([2026, 12, 11]);
+const letterUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://northern2001.github.io/my-ktruyen";
+
 const res = await fetch(webhook, {
   method: "POST",
   headers: { "Content-Type": "application/json" },

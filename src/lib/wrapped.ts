@@ -38,6 +38,23 @@ export type WrappedData = {
   calls: Pair & { totalMinutes: number; longestMinutes: number };
   perMonth: number[];
   busiestDay: { date: string; count: number };
+  videosSent: Pair;
+  voiceSent: Pair;
+  reactions: Pair;
+  shares: Pair;
+  goodnight: Pair;
+  sorry: Pair;
+  conversationStarters: Pair;
+  avgWords: Pair;
+  longestMessageWords: number;
+  replyMinutes: Pair; // median minutes to answer the other person
+  perHour: number[]; // 24 buckets, messages per hour of day
+  activeDays: number;
+  spanDays: number;
+  longestStreak: number;
+  longestSilenceHours: number;
+  firstDate: string;
+  topEmojis: { emoji: string; count: number }[];
   photos: { him: string[]; her: string[]; together: string[] };
 };
 export const wrappedData = rawData as WrappedData;
@@ -46,6 +63,19 @@ const DAY = 86_400_000;
 const daysPerStep = 3; // keep in sync with LoveTree.tsx
 const dayMilestones = [1, 30, 50, 100, 150, 200, 250, 300, 365, 500]; // keep in sync with InLoveCounter.tsx
 const monthNames = ["Tháng 1", "Tháng 2", "Tháng 3", "Tháng 4", "Tháng 5", "Tháng 6", "Tháng 7", "Tháng 8", "Tháng 9", "Tháng 10", "Tháng 11", "Tháng 12"];
+
+// Hand-picked private photos of the two of them, a few per month since 11.07.
+// They are NEVER committed or deployed: the files and highlights.json live in the gitignored
+// public/wrapped-photos/ and the page loads them at runtime only when they exist (local machine).
+export type Highlight = { month: number; file: string; who: "him" | "her" | "both"; pos: string };
+export const highlightsUrl = "/wrapped-photos/highlights.json";
+/** Months that have photos, each with the featured photo first, then the rest. */
+export function highlightMonths(highlights: Highlight[]) {
+  return [...new Set(highlights.map((h) => h.month))].map((month) => {
+    const list = highlights.filter((h) => h.month === month);
+    return { month, label: monthNames[month - 1], hero: list[0], rest: list.slice(1) };
+  });
+}
 
 type Media = { id: string; type: string; createdTime: string; thumbnailUrl: string; mediaUrl: string; width?: number; height?: number };
 const media = (manifest as { items: Media[] }).items
@@ -65,7 +95,7 @@ export type WrappedStats = {
   letterLine: string;
 };
 
-export function computeStats(todayKey: number): WrappedStats {
+export function computeStats(todayKey: number, highlights: Highlight[] = []): WrappedStats {
   const yearEnd = startOfDay(new Date(wrappedYear, 11, 31));
   const today = Math.min(todayKey, yearEnd);
   const daysTogether = Math.max(0, Math.floor((today - startOfDay(loveStartDate)) / DAY));
@@ -102,7 +132,8 @@ export function computeStats(todayKey: number): WrappedStats {
   // Full-bleed backgrounds want real portrait photos first; video posters and wide frames come last.
   const rank = (m: Media) => (m.type !== "image" ? 2 : (m.height ?? 0) >= (m.width ?? 0) ? 0 : 1);
   const own = [...media].sort((a, b) => rank(a) - rank(b)).map((m) => m.thumbnailUrl);
-  const imported = [...wrappedData.photos.together, ...wrappedData.photos.him, ...wrappedData.photos.her];
+  const hl = (who: Highlight["who"]) => highlights.filter((h) => h.who === who).map((h) => h.file);
+  const imported = [...hl("both"), ...wrappedData.photos.together, ...hl("him"), ...wrappedData.photos.him, ...hl("her"), ...wrappedData.photos.her];
   const all = [...imported, ...own, ...countdownPhotos.filter((p) => !own.includes(p))];
 
   return {
@@ -113,14 +144,14 @@ export function computeStats(todayKey: number): WrappedStats {
     waitDays,
     waitTotal,
     photos: {
-      count: media.filter((m) => m.type === "image").length + imported.length,
+      count: media.filter((m) => m.type === "image").length + wrappedData.photos.together.length + wrappedData.photos.him.length + wrappedData.photos.her.length,
       videos: media.filter((m) => m.type !== "image").length,
       busiest,
       months,
       days,
       all,
-      him: [wrappedPortraits.him, ...wrappedData.photos.him],
-      her: [wrappedPortraits.her, ...wrappedData.photos.her],
+      him: [...hl("him"), ...wrappedData.photos.him, wrappedPortraits.him],
+      her: [...hl("her"), ...wrappedData.photos.her, wrappedPortraits.her],
     },
     letterLine: letterParagraphs[letterParagraphs.length - 2].split(".")[0] + ".",
   };

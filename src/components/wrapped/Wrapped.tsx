@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type PointerEvent as ReactPointerEvent } from "react";
 import { startOfDay } from "@/lib/countdown";
 import { sitePath } from "@/lib/site-path";
-import { computeStats, duel, wrappedData, wrappedNames, wrappedPortraits, wrappedYear, type WrappedStats } from "@/lib/wrapped";
+import { computeStats, duel, highlightMonths, highlightsUrl, wrappedData, wrappedNames, wrappedPortraits, wrappedYear, type Highlight, type WrappedStats } from "@/lib/wrapped";
 import { shareSummary } from "./shareCard";
 import styles from "./Wrapped.module.css";
 
@@ -87,9 +87,9 @@ function Duel({ eyebrow, big, unit, pair, verb, bg }: { eyebrow: string; big: nu
   );
 }
 
-type Slide = { id: string; tone: string; render: () => ReactNode };
+type Slide = { id: string; tone: string; ms?: number; render: () => ReactNode };
 
-function buildSlides(s: WrappedStats): Slide[] {
+function buildSlides(s: WrappedStats, highlights: Highlight[]): Slide[] {
   const p = s.photos;
   const pick = (i: number) => p.all[i % p.all.length];
   const d = wrappedData;
@@ -98,6 +98,14 @@ function buildSlides(s: WrappedStats): Slide[] {
   const msgWinner = duel(d.messages).winner;
   const nhoWinner = duel(d.nho).winner;
   const yeuWinner = duel(d.yeu).winner;
+  const nightWinner = duel(d.nightOwl).winner;
+  const startWinner = duel(d.conversationStarters).winner;
+  const voiceWinner = duel(d.voiceSent).winner;
+  const peakCount = Math.max(...d.perHour, 1);
+  const peakHour = d.perHour.indexOf(peakCount);
+  const fasterReply = d.replyMinutes.him <= d.replyMinutes.her ? "him" : "her";
+  const fmtMin = (m: number) => (m < 1 ? "dưới 1 phút" : m < 60 ? `${fmt(Math.round(m * 10) / 10)} phút` : `${fmt(Math.round(m / 6) / 10)} giờ`);
+  const busiestLabel = d.busiestDay.date ? `${d.busiestDay.date.slice(8, 10)}.${d.busiestDay.date.slice(5, 7)}` : "";
 
   return [
     {
@@ -185,6 +193,27 @@ function buildSlides(s: WrappedStats): Slide[] {
         </div>
       ),
     },
+    ...highlightMonths(highlights).map((hm): Slide => ({
+      id: `month-${hm.month}`,
+      tone: hm.month % 2 ? "plum" : "night",
+      ms: 5500,
+      render: () => (
+        <>
+          <PhotoBg src={hm.hero.file} pos={hm.hero.pos} tint="soft" />
+          <div className={styles.copy}>
+            <p className={`${styles.eyebrow} ${styles.rise}`}>{hm.hero.who === "both" ? "Hai đứa bên nhau" : `Khoảnh khắc của ${nameOf(hm.hero.who)}`}</p>
+            <h2 className={`${styles.title} ${styles.rise}`} style={st(1)}>{hm.label}</h2>
+            <p className={`${styles.small} ${styles.rise}`} style={st(2)}><b>{fmt(d.perMonth[hm.month - 1] ?? 0)}</b> tin nhắn trong tháng này</p>
+            <div className={styles.strip}>
+              {hm.rest.map((h, i) => (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img key={h.file} src={sitePath(h.file)} alt="" loading="lazy" style={{ ...st(i + 3), "--r": `${[-3, 2, -2][i % 3]}deg`, objectPosition: h.pos } as CSSProperties} />
+              ))}
+            </div>
+          </div>
+        </>
+      ),
+    })),
     {
       id: "messages",
       tone: "plum",
@@ -199,6 +228,91 @@ function buildSlides(s: WrappedStats): Slide[] {
       id: "yeu",
       tone: "plum",
       render: () => <Duel eyebrow="Những lần nói yêu" big={d.yeu.him + d.yeu.her} unit="lần “yêu” nhau" pair={d.yeu} verb="nói yêu" bg={yeuWinner ? p[yeuWinner][0] : pick(11)} />,
+    },
+    {
+      id: "streak",
+      tone: "plum",
+      render: () => (
+        <>
+          <PhotoBg src={pick(4)} />
+          <div className={styles.copy}>
+            <p className={`${styles.eyebrow} ${styles.rise}`}>Chuỗi nhắn tin dài nhất</p>
+            <div className={`${styles.giant} ${styles.rise}`} style={{ ...st(1), ...gsize(d.longestStreak) }}><Num value={d.longestStreak} /></div>
+            <h2 className={`${styles.title} ${styles.rise}`} style={st(2)}>ngày liên tiếp</h2>
+            <p className={`${styles.small} ${styles.rise}`} style={st(4)}>Mình nhắn nhau <b>{fmt(d.activeDays)}</b> trên <b>{fmt(d.spanDays)}</b> ngày, gần như chưa ngày nào bỏ lỡ nhau. Ngày sôi nổi nhất là <b>{busiestLabel}</b> với <b>{fmt(d.busiestDay.count)}</b> tin nhắn.</p>
+          </div>
+        </>
+      ),
+    },
+    {
+      id: "rhythm",
+      tone: "night",
+      render: () => (
+        <>
+          <PhotoBg src={pick(6)} tint="soft" />
+          <div className={styles.copy}>
+            <p className={`${styles.eyebrow} ${styles.rise}`}>Giờ vàng của hai đứa</p>
+            <h2 className={`${styles.title} ${styles.rise}`} style={st(1)}>Hay nhắn nhất lúc <span className={styles.hl}>{peakHour}h</span></h2>
+            <div className={styles.hours} aria-hidden>
+              {d.perHour.map((n, h) => <i key={h} className={h === peakHour ? styles.peak : ""} style={{ "--h": (n / peakCount) * 100, "--i": h } as CSSProperties} />)}
+            </div>
+            <div className={styles.hoursAxis} aria-hidden><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>23h</span></div>
+            <p className={`${styles.small} ${styles.rise}`} style={st(5)}>Có tới <b>{fmt(d.nightOwl.him + d.nightOwl.her)}</b> tin nhắn gửi sau nửa đêm (0h–5h). <b>{nameOf(nightWinner ?? "him")}</b> thức khuya hơn một chút ♥</p>
+          </div>
+        </>
+      ),
+    },
+    {
+      id: "starters",
+      tone: "plum",
+      render: () => <Duel eyebrow="Ai nhắn trước" big={d.conversationStarters.him + d.conversationStarters.her} unit="lần mở lời sau khi im lặng" pair={d.conversationStarters} verb="nhắn trước" bg={startWinner ? p[startWinner][0] : pick(8)} />,
+    },
+    {
+      id: "reply",
+      tone: "night",
+      render: () => (
+        <>
+          <PhotoBg src={pick(10)} />
+          <div className={styles.copy}>
+            <p className={`${styles.eyebrow} ${styles.rise}`}>Tốc độ trả lời</p>
+            <h2 className={`${styles.title} ${styles.rise}`} style={st(1)}><span className={styles.hl}>{nameOf(fasterReply)}</span> rep nhanh hơn, trung bình chỉ {fmtMin(d.replyMinutes[fasterReply])}</h2>
+            <div className={`${styles.trio} ${styles.rise}`} style={st(3)}>
+              <div><b>{fmtMin(d.replyMinutes.him)}</b><span>{him} trả lời</span></div>
+              <div><b>{fmtMin(d.replyMinutes.her)}</b><span>{her} trả lời</span></div>
+              <div><b>{d.avgWords.him}/{d.avgWords.her}</b><span>chữ mỗi tin ({him}/{her})</span></div>
+            </div>
+            <p className={`${styles.small} ${styles.rise}`} style={st(5)}>Im lặng lâu nhất cũng chỉ <b>{d.longestSilenceHours} giờ</b>. Tin nhắn dài nhất có <b>{d.longestMessageWords}</b> chữ.</p>
+          </div>
+        </>
+      ),
+    },
+    {
+      id: "voice",
+      tone: "plum",
+      render: () => <Duel eyebrow="Những tin nhắn thoại" big={d.voiceSent.him + d.voiceSent.her} unit="lần nghe giọng nhau" pair={d.voiceSent} verb="gửi thoại" bg={voiceWinner ? p[voiceWinner][0] : pick(12)} />,
+    },
+    {
+      id: "little",
+      tone: "night",
+      render: () => (
+        <>
+          <PhotoBg src={pick(14)} />
+          <div className={styles.copy}>
+            <p className={`${styles.eyebrow} ${styles.rise}`}>Những điều nhỏ bé</p>
+            <div className={`${styles.trio} ${styles.rise}`} style={st(1)}>
+              <div><b>{fmt(d.goodnight.him + d.goodnight.her)}</b><span>lời chúc ngủ ngon</span></div>
+              <div><b>{fmt(d.reactions.him + d.reactions.her)}</b><span>lần thả cảm xúc</span></div>
+              <div><b>{fmt(d.sorry.him + d.sorry.her)}</b><span>lần xin lỗi</span></div>
+            </div>
+            <div className={styles.chips}>
+              {d.topEmojis.map((e, i) => <span key={e.emoji} style={st(i + 3)}>{e.emoji} {fmt(e.count)}</span>)}
+              <span style={st(9)}>🎬 {fmt(d.videosSent.him + d.videosSent.her)} video</span>
+              <span style={st(10)}>🔗 {fmt(d.shares.him + d.shares.her)} reel &amp; link</span>
+            </div>
+            <p className={`${styles.small} ${styles.rise}`} style={st(11)}>Emoji hay dùng nhất của hai đứa: {d.topEmojis[0]?.emoji}</p>
+          </div>
+        </>
+      ),
     },
     {
       id: "calls",
@@ -299,8 +413,18 @@ export function Wrapped() {
   const router = useRouter();
   // Today's date as a number: null on the server (and first client render) so the static page never mismatches.
   const todayKey = useSyncExternalStore(subscribeNone, () => startOfDay(new Date()), () => null);
-  const stats = useMemo(() => (todayKey === null ? null : computeStats(todayKey)), [todayKey]);
-  const slides = useMemo(() => (stats ? buildSlides(stats) : []), [stats]);
+  // Private photos exist only on the local machine (gitignored); on the deployed site this 404s and is ignored.
+  const [highlights, setHighlights] = useState<Highlight[]>([]);
+  useEffect(() => {
+    let alive = true;
+    fetch(sitePath(highlightsUrl))
+      .then((r) => (r.ok && (r.headers.get("content-type") ?? "").includes("json") ? r.json() : []))
+      .then((list) => { if (alive && Array.isArray(list)) setHighlights(list as Highlight[]); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  const stats = useMemo(() => (todayKey === null ? null : computeStats(todayKey, highlights)), [todayKey, highlights]);
+  const slides = useMemo(() => (stats ? buildSlides(stats, highlights) : []), [stats, highlights]);
 
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -384,7 +508,7 @@ export function Wrapped() {
             <span key={sl.id} className={styles.seg}>
               <i
                 className={`${i < index || (i === index && last) ? styles.full : ""} ${i === index && !last ? styles.run : ""}`}
-                style={{ animationDuration: `${SLIDE_MS}ms`, animationPlayState: paused ? "paused" : "running" }}
+                style={{ animationDuration: `${sl.ms ?? SLIDE_MS}ms`, animationPlayState: paused ? "paused" : "running" }}
                 onAnimationEnd={i === index ? next : undefined}
               />
             </span>

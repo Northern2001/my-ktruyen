@@ -59,43 +59,110 @@ const data = {
   calls: { him: 0, her: 0, totalMinutes: 0, longestMinutes: 0 },
   perMonth: Array(12).fill(0),
   busiestDay: { date: "", count: 0 },
+  // Aggregates only. No message text, attachment names or links ever land in this file.
+  videosSent: zero(), voiceSent: zero(), reactions: zero(), shares: zero(),
+  goodnight: zero(), sorry: zero(), conversationStarters: zero(),
+  avgWords: { him: 0, her: 0 }, longestMessageWords: 0,
+  replyMinutes: { him: 0, her: 0 },
+  perHour: Array(24).fill(0),
+  activeDays: 0, spanDays: 0, longestStreak: 0, longestSilenceHours: 0,
+  firstDate: "", topEmojis: [],
   photos: { him: [], her: [], together: [] },
 };
+const goodnightPatterns = [/ngủ ngon/u, /\bngu ngon\b/, /\bgood ?night\b/];
+const sorryPatterns = [/xin lỗi/u, /\bxin loi\b/, /\bsorry\b/];
+const emojiRe = /\p{Extended_Pictographic}/gu;
 const perDay = new Map();
+const wordSum = zero();
+const emojiCount = new Map();
+const replies = { him: [], her: [] };
+const key = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
+const all = [];
 for (const f of files) {
   const json = JSON.parse(fs.readFileSync(path.join(chatDir, f), "utf8"));
-  for (const m of json.messages ?? []) {
-    const d = new Date(m.timestamp_ms);
-    if (d.getFullYear() !== year) continue;
-    const side = who(fix(m.sender_name ?? ""));
-    if (!side) continue;
+  for (const m of json.messages ?? []) all.push(m);
+}
+all.sort((a, b) => a.timestamp_ms - b.timestamp_ms);
 
-    if (typeof m.call_duration === "number") {
-      data.calls[side] += 1;
-      const min = m.call_duration / 60;
-      data.calls.totalMinutes += min;
-      data.calls.longestMinutes = Math.max(data.calls.longestMinutes, min);
-      continue;
-    }
-    data.messages[side] += 1;
-    data.perMonth[d.getMonth()] += 1;
-    const dayKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    perDay.set(dayKey, (perDay.get(dayKey) ?? 0) + 1);
-    if (d.getHours() < 5) data.nightOwl[side] += 1;
-    data.photosSent[side] += (m.photos?.length ?? 0);
+const GAP = 6 * 3_600_000; // a pause this long means the next message starts a new conversation
+let prev = null; // previous counted (non-call) message: { side, t }
+for (const m of all) {
+  const d = new Date(m.timestamp_ms);
+  if (d.getFullYear() !== year) continue;
+  const side = who(fix(m.sender_name ?? ""));
+  if (!side) continue;
 
-    const text = fold(fix(m.content ?? ""));
-    if (!text) continue;
-    if (missPatterns.some((r) => r.test(text))) data.nho[side] += 1;
-    if (lovePatterns.some((r) => r.test(text))) data.yeu[side] += 1;
+  for (const r of m.reactions ?? []) {
+    const rs = who(fix(r.actor ?? ""));
+    if (rs) data.reactions[rs] += 1;
   }
+
+  if (typeof m.call_duration === "number") {
+    data.calls[side] += 1;
+    const min = m.call_duration / 60;
+    data.calls.totalMinutes += min;
+    data.calls.longestMinutes = Math.max(data.calls.longestMinutes, min);
+    continue;
+  }
+  data.messages[side] += 1;
+  data.perMonth[d.getMonth()] += 1;
+  data.perHour[d.getHours()] += 1;
+  const dayKey = key(d);
+  perDay.set(dayKey, (perDay.get(dayKey) ?? 0) + 1);
+  if (d.getHours() < 5) data.nightOwl[side] += 1;
+  data.photosSent[side] += m.photos?.length ?? 0;
+  data.videosSent[side] += m.videos?.length ?? 0;
+  data.voiceSent[side] += m.audio_files?.length ?? 0;
+  if (m.share) data.shares[side] += 1;
+
+  if (!prev) data.conversationStarters[side] += 1;
+  else {
+    const gap = m.timestamp_ms - prev.t;
+    data.longestSilenceHours = Math.max(data.longestSilenceHours, gap / 3_600_000);
+    if (gap >= GAP) data.conversationStarters[side] += 1;
+    else if (prev.side !== side) replies[side].push(gap / 60_000);
+  }
+  prev = { side, t: m.timestamp_ms };
+
+  const raw = fix(m.content ?? "");
+  const text = fold(raw);
+  if (!text) continue;
+  const words = text.split(/\s+/).filter(Boolean).length;
+  wordSum[side] += words;
+  data.longestMessageWords = Math.max(data.longestMessageWords, words);
+  for (const e of raw.match(emojiRe) ?? []) emojiCount.set(e, (emojiCount.get(e) ?? 0) + 1);
+  if (missPatterns.some((r) => r.test(text))) data.nho[side] += 1;
+  if (lovePatterns.some((r) => r.test(text))) data.yeu[side] += 1;
+  if (goodnightPatterns.some((r) => r.test(text))) data.goodnight[side] += 1;
+  if (sorryPatterns.some((r) => r.test(text))) data.sorry[side] += 1;
 }
 
 const top = [...perDay.entries()].sort((a, b) => b[1] - a[1])[0];
 if (top) data.busiestDay = { date: top[0], count: top[1] };
 data.calls.totalMinutes = Math.round(data.calls.totalMinutes);
 data.calls.longestMinutes = Math.round(data.calls.longestMinutes);
+data.longestSilenceHours = Math.round(data.longestSilenceHours);
+for (const side of ["him", "her"]) {
+  data.avgWords[side] = data.messages[side] ? Math.round((wordSum[side] / data.messages[side]) * 10) / 10 : 0;
+  const r = replies[side].sort((a, b) => a - b);
+  data.replyMinutes[side] = r.length ? Math.round(r[Math.floor(r.length / 2)] * 10) / 10 : 0; // median
+}
+data.topEmojis = [...emojiCount.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([emoji, count]) => ({ emoji, count }));
+
+const days = [...perDay.keys()].sort();
+if (days.length) {
+  data.firstDate = days[0];
+  data.activeDays = days.length;
+  const t = (k) => Date.UTC(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8, 10));
+  data.spanDays = Math.round((t(days[days.length - 1]) - t(days[0])) / 86_400_000) + 1;
+  let run = 1;
+  data.longestStreak = 1;
+  for (let i = 1; i < days.length; i++) {
+    run = t(days[i]) - t(days[i - 1]) === 86_400_000 ? run + 1 : 1;
+    data.longestStreak = Math.max(data.longestStreak, run);
+  }
+}
 
 // Optional: copy 2026 photos from Instaloader folders.
 const img = /\.(jpe?g|png|webp)$/i;
@@ -119,4 +186,4 @@ copyPhotos(flag("her-photos"), "her");
 const target = flag("out", path.join(root, "src", "lib", "wrapped-data.json"));
 fs.writeFileSync(target, JSON.stringify(data, null, 2) + "\n");
 console.log("Wrote", target);
-console.log(JSON.stringify({ messages: data.messages, nho: data.nho, yeu: data.yeu, calls: data.calls }, null, 2));
+console.log(JSON.stringify({ ...data, photos: undefined }));

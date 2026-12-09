@@ -1,14 +1,144 @@
 {
-  "placeholder": true,
-  "source": "sample",
+  "placeholder": false,
+  "source": "instagram",
   "year": 2026,
-  "messages": { "him": 21480, "her": 27140 },
-  "nho": { "him": 612, "her": 884 },
-  "yeu": { "him": 1031, "her": 953 },
-  "nightOwl": { "him": 1450, "her": 2210 },
-  "photosSent": { "him": 380, "her": 466 },
-  "calls": { "him": 96, "her": 71, "totalMinutes": 18720, "longestMinutes": 412 },
-  "perMonth": [0, 0, 0, 0, 0, 0, 1900, 5200, 6800, 7400, 9100, 11200],
-  "busiestDay": { "date": "2026-11-11", "count": 1204 },
-  "photos": { "him": [], "her": [], "together": [] }
+  "messages": {
+    "him": 23477,
+    "her": 27075
+  },
+  "nho": {
+    "him": 507,
+    "her": 606
+  },
+  "yeu": {
+    "him": 1042,
+    "her": 1370
+  },
+  "nightOwl": {
+    "him": 6860,
+    "her": 6926
+  },
+  "photosSent": {
+    "him": 1585,
+    "her": 1827
+  },
+  "calls": {
+    "him": 161,
+    "her": 71,
+    "totalMinutes": 8413,
+    "longestMinutes": 304
+  },
+  "perMonth": [
+    0,
+    588,
+    4394,
+    5346,
+    5730,
+    3788,
+    6442,
+    6718,
+    6185,
+    4821,
+    4523,
+    2017
+  ],
+  "busiestDay": {
+    "date": "2026-08-16",
+    "count": 674
+  },
+  "videosSent": {
+    "him": 142,
+    "her": 215
+  },
+  "voiceSent": {
+    "him": 832,
+    "her": 1033
+  },
+  "reactions": {
+    "him": 634,
+    "her": 488
+  },
+  "shares": {
+    "him": 169,
+    "her": 262
+  },
+  "goodnight": {
+    "him": 242,
+    "her": 238
+  },
+  "sorry": {
+    "him": 46,
+    "her": 25
+  },
+  "conversationStarters": {
+    "him": 162,
+    "her": 81
+  },
+  "avgWords": {
+    "him": 4.7,
+    "her": 4.9
+  },
+  "longestMessageWords": 190,
+  "replyMinutes": {
+    "him": 3.6,
+    "her": 1.7
+  },
+  "perHour": [
+    6187,
+    4752,
+    1971,
+    668,
+    208,
+    32,
+    67,
+    187,
+    567,
+    811,
+    1322,
+    1955,
+    1965,
+    1655,
+    2162,
+    2193,
+    2172,
+    2702,
+    2638,
+    2805,
+    2683,
+    2976,
+    3387,
+    4487
+  ],
+  "activeDays": 287,
+  "spanDays": 291,
+  "longestStreak": 138,
+  "longestSilenceHours": 44,
+  "firstDate": "2026-02-23",
+  "topEmojis": [
+    {
+      "emoji": "🤓",
+      "count": 302
+    },
+    {
+      "emoji": "😢",
+      "count": 150
+    },
+    {
+      "emoji": "🙄",
+      "count": 77
+    },
+    {
+      "emoji": "🥸",
+      "count": 70
+    },
+    {
+      "emoji": "🧐",
+      "count": 40
+    }
+  ],
+  "photos": {
+    "him": [],
+    "her": [],
+    "together": []
+  }
 }
