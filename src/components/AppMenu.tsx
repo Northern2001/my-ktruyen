@@ -11,6 +11,7 @@ const menuItems = [
   { href: "/inlove/", label: "InLove", index: "04" },
   { href: "/gift/", label: "20/10", index: "05" },
   { href: "/countdown/", label: "Countdown", index: "06" },
+  { href: "/wrapped/", label: "Wrapped 2026", index: "07" },
 ] as const;
 
 export function AppMenu() {

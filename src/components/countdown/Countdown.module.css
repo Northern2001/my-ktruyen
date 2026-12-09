@@ -118,3 +118,10 @@
 .letterMark { position: absolute; top: 12px; right: 12px; z-index: 3; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: rgba(20, 5, 10, .8); font-size: 16px; opacity: .85; }
 .letterReady { animation: letterBob 1.6s ease-in-out infinite; box-shadow: 0 0 16px rgba(255, 92, 154, .8); }
 @keyframes letterBob { 50% { transform: translateY(-4px) scale(1.12); } }
+
+/* entry to Wrapped 2026 */
+.wrappedBanner { position: relative; display: grid; gap: 4px; margin: 28px auto 0; max-width: 420px; padding: 18px 52px 18px 18px; border-radius: 18px; text-decoration: none; color: #1a0610; background: linear-gradient(135deg, #ffb3d1, #ff5c9a 60%, #b0215f); box-shadow: 0 10px 40px rgba(255,92,154,.35); overflow: hidden; }
+.wrappedBanner b { font-size: 22px; letter-spacing: -.02em; }
+.wrappedBanner > span:not(.wrappedTag) { font-size: 12px; opacity: .8; line-height: 1.5; }
+.wrappedBanner i { position: absolute; right: 18px; top: 50%; translate: 0 -50%; font-style: normal; font-size: 24px; }
+.wrappedTag { justify-self: start; font-size: 9px; letter-spacing: .2em; padding: 3px 8px; border-radius: 99px; background: #09060a; color: #ffb3d1; }

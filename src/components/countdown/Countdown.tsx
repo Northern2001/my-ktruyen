@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { buildSlots, countdownStart, daysUntilMeet, meetDate, timeParts, type CountdownSlot } from "@/lib/countdown";
 import { sitePath } from "@/lib/site-path";
@@ -201,6 +202,13 @@ export function Countdown() {
           )}
           <p className={styles.note} key={note}>“{note}”</p>
         </header>
+
+        <Link href="/wrapped/" className={styles.wrappedBanner}>
+          <span className={styles.wrappedTag}>MỚI</span>
+          <b>Wrapped 2026</b>
+          <span>Một năm của Bắc &amp; Truyền, kể lại từng trang ♥</span>
+          <i aria-hidden>→</i>
+        </Link>
 
         <section className={styles.journey} aria-label="Hành trình">
           <svg viewBox="0 0 360 130" role="img" aria-label={`Hành trình: đã đi ${Math.round(progress * 100)}%`}>
