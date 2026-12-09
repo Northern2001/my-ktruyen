@@ -11,32 +11,27 @@ export async function shareSummary(s: WrappedStats): Promise<"shared" | "downloa
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("no canvas");
 
-  const bg = ctx.createLinearGradient(0, 0, W, H);
-  bg.addColorStop(0, "#ff5c9a");
-  bg.addColorStop(0.55, "#8a1e52");
-  bg.addColorStop(1, "#09060a");
-  ctx.fillStyle = bg;
+  ctx.fillStyle = "#ff2d87";
   ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "#0a0a0a";
+  ctx.beginPath();
+  ctx.arc(W - 120, 160, 260, 0, Math.PI * 2);
+  ctx.fill();
 
   ctx.textAlign = "center";
-  ctx.fillStyle = "rgba(255,255,255,.12)";
-  for (let i = 0; i < 18; i++) {
-    ctx.font = `${60 + (i % 4) * 30}px sans-serif`;
-    ctx.fillText("♥", (i * 197) % W, (i * 331) % H);
-  }
-
-  const font = (w: number, px: number) => `${w} ${px}px "Geist Mono", ui-monospace, monospace`;
-  ctx.fillStyle = "#fff";
-  ctx.font = font(700, 40);
+  
+  const font = (w: number, px: number) => `${w} ${px}px "Segoe UI", Arial, sans-serif`;
+  ctx.fillStyle = "#0a0a0a";
+  ctx.font = font(900, 44);
   ctx.fillText(`${wrappedNames.him} & ${wrappedNames.her}`.toUpperCase(), W / 2, 260);
   ctx.font = font(400, 34);
-  ctx.fillStyle = "rgba(255,255,255,.8)";
+  ctx.fillStyle = "#0a0a0a";
   ctx.fillText(`WRAPPED ${wrappedYear}`, W / 2, 320);
 
-  ctx.fillStyle = "#fff";
-  ctx.font = font(700, 300);
+  ctx.fillStyle = "#0a0a0a";
+  ctx.font = font(900, 300);
   ctx.fillText(s.daysTogether.toLocaleString("vi-VN"), W / 2, 700);
-  ctx.font = font(400, 56);
+  ctx.font = font(900, 64);
   ctx.fillText("ngày yêu nhau", W / 2, 780);
 
   const cells: [string, string][] = [
@@ -48,20 +43,20 @@ export async function shareSummary(s: WrappedStats): Promise<"shared" | "downloa
   cells.forEach(([v, l], i) => {
     const x = 270 + (i % 2) * 540;
     const y = 1000 + Math.floor(i / 2) * 260;
-    ctx.fillStyle = "rgba(0,0,0,.28)";
+    ctx.fillStyle = "#0a0a0a";
     ctx.beginPath();
     ctx.roundRect(x - 230, y - 120, 460, 220, 36);
     ctx.fill();
-    ctx.fillStyle = "#fff";
-    ctx.font = font(700, 96);
+    ctx.fillStyle = "#ffd1e3";
+    ctx.font = font(900, 96);
     ctx.fillText(v, x, y + 10);
     ctx.font = font(400, 36);
-    ctx.fillStyle = "rgba(255,255,255,.75)";
+    ctx.fillStyle = "#ff2d87";
     ctx.fillText(l, x, y + 70);
   });
 
-  ctx.fillStyle = "#fff";
-  ctx.font = font(400, 40);
+  ctx.fillStyle = "#0a0a0a";
+  ctx.font = font(700, 40);
   ctx.fillText("Hẹn gặp nhau 01.01.2027 ♥", W / 2, 1700);
 
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
