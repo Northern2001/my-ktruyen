@@ -1,0 +1,14 @@
+{
+  "placeholder": true,
+  "source": "sample",
+  "year": 2026,
+  "messages": { "him": 21480, "her": 27140 },
+  "nho": { "him": 612, "her": 884 },
+  "yeu": { "him": 1031, "her": 953 },
+  "nightOwl": { "him": 1450, "her": 2210 },
+  "photosSent": { "him": 380, "her": 466 },
+  "calls": { "him": 96, "her": 71, "totalMinutes": 18720, "longestMinutes": 412 },
+  "perMonth": [0, 0, 0, 0, 0, 0, 1900, 5200, 6800, 7400, 9100, 11200],
+  "busiestDay": { "date": "2026-11-11", "count": 1204 },
+  "photos": { "him": [], "her": [], "together": [] }
+}

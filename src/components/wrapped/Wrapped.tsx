@@ -1,30 +1,20 @@
 "use client";
 
-import { Inter } from "next/font/google";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type PointerEvent as ReactPointerEvent } from "react";
 import { startOfDay } from "@/lib/countdown";
 import { sitePath } from "@/lib/site-path";
-import {
-  computeStats,
-  wrappedAwards,
-  wrappedFacts,
-  wrappedNames,
-  wrappedSongs,
-  wrappedWeather,
-  wrappedYear,
-  type WrappedStats,
-} from "@/lib/wrapped";
+import { computeStats, duel, wrappedData, wrappedNames, wrappedPortraits, wrappedYear, type WrappedStats } from "@/lib/wrapped";
 import { shareSummary } from "./shareCard";
 import styles from "./Wrapped.module.css";
 
-// Spotify Wrapped uses a heavy geometric sans; Inter Black is the closest free match.
-const font = Inter({ subsets: ["latin", "vietnamese"], weight: ["500", "700", "900"], display: "swap", variable: "--font-wrapped" });
-
 const SLIDE_MS = 7000;
+const { him, her } = wrappedNames;
 const fmt = (n: number) => n.toLocaleString("vi-VN");
-const weatherLabel: Record<string, string> = { clear: "Nắng", cloudy: "Nhiều mây", rain: "Mưa", wind: "Gió", storm: "Bão", snow: "Tuyết" };
-const weatherIcon: Record<string, string> = { clear: "☀️", cloudy: "☁️", rain: "🌧️", wind: "🌬️", storm: "⛈️", snow: "❄️" };
+const st = (i: number) => ({ "--i": i }) as CSSProperties;
+// Shrink the big number when it has many digits so it always fits the frame.
+const gsize = (n: number) => ({ fontSize: `${Math.min(31, 82 / (fmt(n).length * 0.62))}cqw` }) as CSSProperties;
+const nameOf = (side: "him" | "her") => wrappedNames[side];
 
 // Counts up from 0 with an ease-out curve every time the slide mounts.
 function useCountUp(target: number, ms = 1600) {
@@ -44,286 +34,260 @@ function useCountUp(target: number, ms = 1600) {
 }
 
 function Num({ value }: { value: number }) {
-  const v = useCountUp(value);
-  return <>{fmt(v)}</>;
+  return <>{fmt(useCountUp(value))}</>;
 }
 
-const Demo = ({ on }: { on: boolean }) => (on ? <span className={styles.demo}>SỐ LIỆU MẪU</span> : null);
+const Demo = () => (wrappedData.placeholder ? <span className={styles.demo}>SỐ LIỆU MẪU</span> : null);
 
-// Big flat shapes that pop in and slowly spin behind the text, the signature Wrapped look.
-type Shape = { t: "circle" | "ring" | "burst" | "bar" | "pill"; x: number; y: number; s: number; c: 1 | 2 | 3; r?: number; d?: number; spin?: number };
-const burstPoints = Array.from({ length: 32 }, (_, i) => {
-  const a = (Math.PI * 2 * i) / 32;
-  const r = i % 2 ? 38 : 50;
-  return `${50 + r * Math.cos(a)}% ${50 + r * Math.sin(a)}%`;
-}).join(",");
-
-function Deco({ items }: { items: Shape[] }) {
+// A full-bleed photo with a slow Ken Burns drift and the site's dark-pink wash on top.
+function PhotoBg({ src, tint = "dark", pos = "center" }: { src: string; tint?: "dark" | "soft"; pos?: string }) {
   return (
-    <div className={styles.deco} aria-hidden>
-      {items.map((it, i) => (
-        <span
-          key={i}
-          className={`${styles.shape} ${styles[it.t]}`}
-          style={{
-            left: `${it.x}%`, top: `${it.y}%`, "--s": `${it.s}cqw`, "--c": `var(--c${it.c})`, "--r": `${it.r ?? 0}deg`,
-            "--d": `${(it.d ?? 0) * 120}ms`, "--spin": `${it.spin ?? 40}s`, ...(it.t === "burst" ? { clipPath: `polygon(${burstPoints})` } : {}),
-          } as CSSProperties}
-        />
-      ))}
+    <div className={`${styles.photoBg} ${tint === "soft" ? styles.soft : ""}`} aria-hidden>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={sitePath(src)} alt="" style={{ objectPosition: pos }} />
+      <i />
     </div>
   );
 }
 
-const st = (i: number) => ({ "--i": i }) as CSSProperties;
+function Avatar({ side }: { side: "him" | "her" }) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img className={styles.avatar} src={sitePath(wrappedPortraits[side])} alt={nameOf(side)} />
+  );
+}
+
+// Head-to-head between the two of them: who sent / said / called more.
+function Duel({ eyebrow, big, unit, pair, verb, bg }: { eyebrow: string; big: number; unit: string; pair: { him: number; her: number }; verb: string; bg: string }) {
+  const d = duel(pair);
+  const max = Math.max(pair.him, pair.her, 1);
+  return (
+    <>
+      <PhotoBg src={bg} />
+      <div className={styles.copy}>
+        <p className={`${styles.eyebrow} ${styles.rise}`}>{eyebrow} <Demo /></p>
+        <div className={`${styles.giant} ${styles.rise}`} style={{ ...st(1), ...gsize(big) }}><Num value={big} /></div>
+        <h2 className={`${styles.title} ${styles.rise}`} style={st(2)}>{unit}</h2>
+        <div className={styles.duel}>
+          {(["him", "her"] as const).map((side, i) => (
+            <div key={side} className={`${styles.row} ${d.winner === side ? styles.win : ""}`} style={st(i + 3)}>
+              <Avatar side={side} />
+              <div className={styles.rowBody}>
+                <div className={styles.rowTop}><b>{nameOf(side)}</b><span><Num value={pair[side]} />{d.winner === side && <em>♛</em>}</span></div>
+                <div className={styles.meter}><i style={{ "--w": `${(pair[side] / max) * 100}%`, "--d": `${600 + i * 150}ms` } as CSSProperties} /></div>
+              </div>
+            </div>
+          ))}
+        </div>
+        <p className={`${styles.small} ${styles.rise}`} style={st(6)}>
+          {d.winner ? <><b>{nameOf(d.winner)}</b> {verb} nhiều hơn <b>{fmt(d.gap)}</b> lần. Anh/em đều đáng yêu như nhau thôi ♥</> : <>Hai đứa bằng nhau luôn, đúng là một đôi ♥</>}
+        </p>
+      </div>
+    </>
+  );
+}
 
 type Slide = { id: string; tone: string; render: () => ReactNode };
 
 function buildSlides(s: WrappedStats): Slide[] {
-  const { him, her } = wrappedNames;
-  const maxWeather = Math.max(...Object.values(wrappedWeather.days));
-  const weatherRows = Object.entries(wrappedWeather.days).sort((a, b) => b[1] - a[1]).slice(0, 5);
-  const photoCards = s.photos.mosaic.slice(2, 5);
-  const sticker = ["c1", "c2", "c3"];
+  const p = s.photos;
+  const pick = (i: number) => p.all[i % p.all.length];
+  const d = wrappedData;
+  const callHours = Math.round((d.calls.totalMinutes / 60) * 10) / 10;
+  const callDuel = duel(d.calls);
+  const msgWinner = duel(d.messages).winner;
+  const nhoWinner = duel(d.nho).winner;
+  const yeuWinner = duel(d.yeu).winner;
 
   return [
     {
       id: "intro",
-      tone: "hot",
+      tone: "night",
       render: () => (
         <>
-          <Deco items={[{ t: "burst", x: 70, y: 6, s: 80, c: 1, spin: 50 }, { t: "circle", x: -16, y: 70, s: 70, c: 2, d: 2 }, { t: "ring", x: 62, y: 66, s: 48, c: 3, d: 3, spin: 60 }]} />
-          <div className={styles.copy}>
+          <PhotoBg src={pick(0)} tint="soft" />
+          <div className={`${styles.copy} ${styles.center}`}>
             <p className={`${styles.eyebrow} ${styles.rise}`}>{him} &amp; {her}</p>
-            <h1 className={`${styles.huge} ${styles.rise}`} style={st(1)}>Wrapped<br />{wrappedYear}</h1>
-            <p className={`${styles.small} ${styles.rise}`} style={st(3)}>Một năm của hai đứa mình. Chạm để bắt đầu.</p>
+            <h1 className={`${styles.mega} ${styles.rise}`} style={st(1)}>Wrapped<br />{wrappedYear}</h1>
+            <p className={`${styles.small} ${styles.rise}`} style={st(3)}>Một năm của hai đứa mình, kể bằng ảnh và những con số thật. Chạm để bắt đầu ♥</p>
           </div>
         </>
       ),
     },
     {
       id: "days",
-      tone: "ink",
+      tone: "plum",
       render: () => (
         <>
-          <Deco items={[{ t: "ring", x: 10, y: 22, s: 95, c: 2, spin: 70 }, { t: "circle", x: 70, y: -8, s: 46, c: 1, d: 2 }, { t: "burst", x: -20, y: 78, s: 54, c: 2, d: 3 }]} />
+          <PhotoBg src={pick(3)} />
           <div className={styles.copy}>
             <p className={`${styles.eyebrow} ${styles.rise}`}>Năm nay mình đã yêu nhau</p>
-            <div className={`${styles.giant} ${styles.rise}`} style={{ ...st(1), color: "var(--c1)" }}><Num value={s.daysTogether} /></div>
-            <h2 className={`${styles.huge} ${styles.rise}`} style={st(2)}>ngày.</h2>
-            <p className={`${styles.small} ${styles.rise}`} style={st(4)}>Tính từ 11.07.{wrappedYear}, tức là khoảng <b>{fmt(s.daysTogether * 24)}</b> giờ có em trong đời anh.</p>
+            <div className={`${styles.giant} ${styles.rise}`} style={{ ...st(1), ...gsize(s.daysTogether) }}><Num value={s.daysTogether} /></div>
+            <h2 className={`${styles.title} ${styles.rise}`} style={st(2)}>ngày</h2>
+            <p className={`${styles.small} ${styles.rise}`} style={st(4)}>Từ 11.07.{wrappedYear}, tức là khoảng <b>{fmt(s.daysTogether * 24)}</b> giờ có nhau trong đời.</p>
           </div>
         </>
       ),
     },
     {
-      id: "milestones",
-      tone: "blush",
+      id: "pair",
+      tone: "night",
       render: () => (
         <>
-          <Deco items={[{ t: "circle", x: 55, y: -10, s: 70, c: 1 }, { t: "burst", x: -25, y: 62, s: 70, c: 3, d: 2 }]} />
-          <div className={styles.copy}>
-            <p className={`${styles.eyebrow} ${styles.rise}`}>Những cột mốc</p>
-            <h2 className={`${styles.huge} ${styles.rise}`} style={st(1)}>Mình đã đi qua <span className={styles.hl}><Num value={s.milestonesHit.length} /></span> mốc</h2>
-            <div className={styles.stickers}>
-              {s.milestonesHit.map((m, i) => (
-                <span key={m} className={`${styles.sticker} ${styles[sticker[i % 3]]}`} style={{ ...st(i + 3), "--r": `${((i * 7) % 11) - 5}deg` } as CSSProperties}>{m} ngày</span>
-              ))}
-            </div>
-            {s.nextMilestone && <p className={`${styles.small} ${styles.rise}`} style={st(9)}>Mốc tiếp theo: <b>{s.nextMilestone.days} ngày</b>, còn {s.nextMilestone.left} ngày nữa.</p>}
+          <div className={styles.split} aria-hidden>
+            {(["him", "her"] as const).map((side, i) => (
+              <div key={side} className={styles.half} style={st(i)}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={sitePath(wrappedPortraits[side])} alt="" />
+                <i />
+                <b>{nameOf(side)}</b>
+              </div>
+            ))}
+            <span className={styles.heartBadge}>♥</span>
           </div>
-        </>
-      ),
-    },
-    {
-      id: "tree",
-      tone: "wine",
-      render: () => (
-        <>
-          <Deco items={[{ t: "ring", x: 12, y: 8, s: 76, c: 1, spin: 80 }, { t: "ring", x: 24, y: 17, s: 52, c: 2, d: 1, spin: 60 }, { t: "circle", x: 38, y: 26, s: 24, c: 1, d: 2 }]} />
-          <div className={styles.treeEmoji} aria-hidden>🌳</div>
-          <div className={`${styles.copy} ${styles.low}`}>
-            <p className={`${styles.eyebrow} ${styles.rise}`}>Cây tình yêu của mình đang ở giai đoạn</p>
-            <h2 className={`${styles.huge} ${styles.rise}`} style={st(1)}>{s.tree.stage}.</h2>
-            <div className={`${styles.trio} ${styles.rise}`} style={st(3)}>
-              <div><b><Num value={s.tree.flowers} />/16</b><span>hoa nở</span></div>
-              <div><b><Num value={s.tree.layers} /></b><span>tầng cành</span></div>
-              <div><b><Num value={s.tree.step} /></b><span>lần lớn</span></div>
-            </div>
-          </div>
-        </>
-      ),
-    },
-    {
-      id: "wait",
-      tone: "hot",
-      render: () => (
-        <>
-          <Deco items={[{ t: "burst", x: -22, y: -6, s: 70, c: 3, spin: 55 }, { t: "circle", x: 66, y: 74, s: 52, c: 1, d: 2 }]} />
-          <div className={styles.copy}>
-            <p className={`${styles.eyebrow} ${styles.rise}`}>Xa nhau nhưng không xa</p>
-            <div className={`${styles.giant} ${styles.rise}`} style={st(1)}><Num value={s.waitDays} /></div>
-            <h2 className={`${styles.huge} ${styles.rise}`} style={st(2)}>ngày chờ nhau.</h2>
-            <div className={styles.track} style={st(3)}>
-              <i style={{ "--w": `${(s.waitDays / s.waitTotal) * 100}%` } as CSSProperties}><em>✈︎</em></i>
-            </div>
-            <p className={`${styles.small} ${styles.rise}`} style={st(5)}>{s.waitDays}/{s.waitTotal} ngày đếm ngược đến 01.01.2027. Mỗi ngày là một tấm ảnh.</p>
+          <div className={`${styles.copy} ${styles.bottomOnly}`}>
+            <p className={`${styles.eyebrow} ${styles.rise}`} style={st(2)}>Hai người, một năm</p>
+            <p className={`${styles.small} ${styles.rise}`} style={st(3)}>{him} gửi {fmt(d.photosSent.him)} ảnh, {her} gửi {fmt(d.photosSent.her)} ảnh <Demo /></p>
           </div>
         </>
       ),
     },
     {
       id: "photos",
-      tone: "rose",
+      tone: "plum",
       render: () => (
         <>
-          <Deco items={[{ t: "circle", x: 50, y: 44, s: 78, c: 1 }, { t: "burst", x: 66, y: -12, s: 50, c: 3, d: 2 }]} />
-          <div className={styles.polaroids} aria-hidden>
-            {photoCards.map((src, i) => (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img key={src} src={sitePath(src)} alt="" style={{ "--r": `${[-9, 6, -3][i]}deg`, "--x": `${[0, 20, 6][i]}cqw`, "--y": `${[0, 10, 26][i]}cqw`, ...st(i + 3) } as CSSProperties} />
-            ))}
-          </div>
+          <PhotoBg src={p.busiest?.cover ?? pick(5)} />
           <div className={styles.copy}>
             <p className={`${styles.eyebrow} ${styles.rise}`}>Ký ức của mình có</p>
-            <div className={`${styles.giant} ${styles.rise}`} style={st(1)}><Num value={s.photos.count} /></div>
-            <h2 className={`${styles.huge} ${styles.rise}`} style={st(2)}>tấm ảnh<br />&amp; {s.photos.videos} video.</h2>
-            {s.photos.busiestMonth && <p className={`${styles.small} ${styles.rise}`} style={st(4)}>Nhiều nhất vào <b>{s.photos.busiestMonth}</b> ({s.photos.busiestCount} khoảnh khắc).</p>}
+            <div className={`${styles.giant} ${styles.rise}`} style={{ ...st(1), ...gsize(p.count) }}><Num value={p.count} /></div>
+            <h2 className={`${styles.title} ${styles.rise}`} style={st(2)}>tấm ảnh &amp; {p.videos} video</h2>
+            {p.busiest && <p className={`${styles.small} ${styles.rise}`} style={st(4)}>Nhiều nhất vào <b>{p.busiest.label}</b>, với {p.busiest.count} khoảnh khắc.</p>}
+          </div>
+        </>
+      ),
+    },
+    {
+      id: "months",
+      tone: "night",
+      render: () => (
+        <div className={styles.copy}>
+          <p className={`${styles.eyebrow} ${styles.rise}`}>Những ngày đáng nhớ nhất</p>
+          <div className={styles.months}>
+            {p.days.map((m, i) => (
+              <figure key={m.label} style={{ ...st(i + 1), "--r": `${((i * 5) % 7) - 3}deg` } as CSSProperties}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={sitePath(m.cover)} alt="" />
+                <figcaption><b>{m.label}</b><span>{m.count} khoảnh khắc</span></figcaption>
+              </figure>
+            ))}
+          </div>
+        </div>
+      ),
+    },
+    {
+      id: "messages",
+      tone: "plum",
+      render: () => <Duel eyebrow="Mình đã nhắn cho nhau" big={d.messages.him + d.messages.her} unit="tin nhắn" pair={d.messages} verb="nhắn" bg={msgWinner ? p[msgWinner][0] : pick(7)} />,
+    },
+    {
+      id: "nho",
+      tone: "night",
+      render: () => <Duel eyebrow="Những lần nói nhớ" big={d.nho.him + d.nho.her} unit="lần “nhớ” nhau" pair={d.nho} verb="nói nhớ" bg={nhoWinner ? p[nhoWinner][0] : pick(9)} />,
+    },
+    {
+      id: "yeu",
+      tone: "plum",
+      render: () => <Duel eyebrow="Những lần nói yêu" big={d.yeu.him + d.yeu.her} unit="lần “yêu” nhau" pair={d.yeu} verb="nói yêu" bg={yeuWinner ? p[yeuWinner][0] : pick(11)} />,
+    },
+    {
+      id: "calls",
+      tone: "night",
+      render: () => (
+        <>
+          <PhotoBg src={pick(13)} />
+          <div className={styles.copy}>
+            <p className={`${styles.eyebrow} ${styles.rise}`}>Những cuộc gọi xuyên múi giờ <Demo /></p>
+            <div className={`${styles.giant} ${styles.rise}`} style={{ ...st(1), ...gsize(d.calls.him + d.calls.her) }}><Num value={d.calls.him + d.calls.her} /></div>
+            <h2 className={`${styles.title} ${styles.rise}`} style={st(2)}>cuộc gọi</h2>
+            <div className={`${styles.trio} ${styles.rise}`} style={st(3)}>
+              <div><b>{fmt(callHours)}</b><span>giờ bên nhau</span></div>
+              <div><b>{fmt(d.calls.longestMinutes)}</b><span>phút cuộc dài nhất</span></div>
+              <div><b>{callDuel.winner ? nameOf(callDuel.winner) : "Hai đứa"}</b><span>gọi trước nhiều hơn</span></div>
+            </div>
+          </div>
+        </>
+      ),
+    },
+    {
+      id: "milestones",
+      tone: "plum",
+      render: () => (
+        <>
+          <PhotoBg src={pick(15)} />
+          <div className={styles.copy}>
+            <p className={`${styles.eyebrow} ${styles.rise}`}>Cột mốc &amp; cây tình yêu</p>
+            <h2 className={`${styles.title} ${styles.rise}`} style={st(1)}>Mình đã đi qua <span className={styles.hl}>{s.milestonesHit.length}</span> mốc, cây đang ở giai đoạn “{s.tree.stage}”</h2>
+            <div className={styles.chips}>
+              {s.milestonesHit.map((m, i) => <span key={m} style={st(i + 2)}>♥ {m} ngày</span>)}
+              <span style={st(8)}>🌸 {s.tree.flowers}/16 hoa</span>
+            </div>
+            {s.nextMilestone && <p className={`${styles.small} ${styles.rise}`} style={st(9)}>Mốc tiếp theo: <b>{s.nextMilestone.days} ngày</b>, còn {s.nextMilestone.left} ngày nữa. Rồi gặp nhau sau {s.waitTotal - s.waitDays} ngày.</p>}
           </div>
         </>
       ),
     },
     {
       id: "mosaic",
-      tone: "ink",
+      tone: "night",
       render: () => (
-        <>
-          <Deco items={[{ t: "burst", x: 60, y: -14, s: 70, c: 2, spin: 60 }, { t: "circle", x: -20, y: 80, s: 60, c: 1, d: 2 }]} />
-          <div className={styles.copy}>
-            <p className={`${styles.eyebrow} ${styles.rise}`}>Những khoảnh khắc đáng nhớ</p>
-            <div className={styles.mosaic}>
-              {s.photos.mosaic.slice(0, 16).map((src, i) => (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img key={src} src={sitePath(src)} alt="" loading="lazy" style={{ "--r": `${((i * 5) % 7) - 3}deg`, "--i": i } as CSSProperties} />
-              ))}
-            </div>
+        <div className={styles.copy}>
+          <p className={`${styles.eyebrow} ${styles.rise}`}>Những khoảnh khắc của {him} &amp; {her}</p>
+          <div className={styles.mosaic}>
+            {Array.from({ length: 20 }, (_, i) => pick(i)).map((src, i) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img key={`${src}-${i}`} src={sitePath(src)} alt="" loading="lazy" style={{ "--r": `${((i * 5) % 7) - 3}deg`, "--i": i } as CSSProperties} />
+            ))}
           </div>
-        </>
+        </div>
       ),
     },
-    {
-      id: "songs",
-      tone: "blush",
-      render: () => (
-        <>
-          <Deco items={[{ t: "circle", x: 60, y: -12, s: 64, c: 1 }, { t: "ring", x: -22, y: 72, s: 66, c: 2, spin: 70 }]} />
-          <div className={styles.copy}>
-            <p className={`${styles.eyebrow} ${styles.rise}`}>Nhạc của mình <Demo on={wrappedSongs.placeholder} /></p>
-            <h2 className={`${styles.big} ${styles.rise}`} style={st(1)}>Top bài hát<br />năm nay</h2>
-            <ol className={styles.songs}>
-              {wrappedSongs.tracks.map((t, i) => (
-                <li key={t.title} style={st(i + 2)} className={i === 0 ? styles.first : ""}>
-                  <span className={styles.rank}>{i + 1}</span>
-                  <span className={styles.art} style={{ "--g": i % 2 ? "var(--c2)" : "var(--c1)" } as CSSProperties}>{t.title[0]}</span>
-                  <span className={styles.songName}><b>{t.title}</b><small>{t.artist} · {t.plays} lượt</small></span>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </>
-      ),
-    },
-    {
-      id: "facts",
-      tone: "hot",
-      render: () => (
-        <>
-          <Deco items={[{ t: "burst", x: 62, y: 60, s: 74, c: 3, spin: 45 }, { t: "circle", x: -18, y: -8, s: 46, c: 2, d: 2 }]} />
-          <div className={styles.copy}>
-            <p className={`${styles.eyebrow} ${styles.rise}`}>Mình đã nhắn cho nhau <Demo on={wrappedFacts.placeholder} /></p>
-            <div className={`${styles.giant} ${styles.giantSm} ${styles.rise}`} style={st(1)}><Num value={wrappedFacts.messages} /></div>
-            <h2 className={`${styles.huge} ${styles.rise}`} style={st(2)}>tin nhắn.</h2>
-            <div className={`${styles.trio} ${styles.rise}`} style={st(3)}>
-              <div><b><Num value={wrappedFacts.callHours} /></b><span>giờ gọi video</span></div>
-              <div><b><Num value={wrappedFacts.goodMorning} /></b><span>chào sáng</span></div>
-              <div><b><Num value={wrappedFacts.kmApart} /></b><span>km xa nhau</span></div>
-            </div>
-            <p className={`${styles.small} ${styles.rise}`} style={st(5)}>Câu nói nhiều nhất: “<b>{wrappedFacts.firstSay}</b>” ({fmt(wrappedFacts.firstSayCount)} lần)</p>
-          </div>
-        </>
-      ),
-    },
-    {
-      id: "weather",
-      tone: "wine",
-      render: () => (
-        <>
-          <Deco items={[{ t: "circle", x: 56, y: -14, s: 66, c: 1 }, { t: "burst", x: -24, y: 74, s: 60, c: 2, d: 2 }]} />
-          <div className={styles.copy}>
-            <p className={`${styles.eyebrow} ${styles.rise}`}>Bầu trời khu vườn <Demo on={wrappedWeather.placeholder} /></p>
-            <h2 className={`${styles.huge} ${styles.rise}`} style={st(1)}>Mình hợp<br />nhất với {wrappedWeather.favourite.toLowerCase()}.</h2>
-            <div className={styles.hbars}>
-              {weatherRows.map(([k, n], i) => (
-                <div key={k} style={st(i + 2)}>
-                  <span>{weatherIcon[k]} {weatherLabel[k]}</span>
-                  <i style={{ "--w": `${Math.max(14, (n / maxWeather) * 100)}%`, "--d": `${i * 100}ms` } as CSSProperties}><b>{n} ngày</b></i>
-                </div>
-              ))}
-            </div>
-          </div>
-        </>
-      ),
-    },
-    {
-      id: "awards",
-      tone: "rose",
-      render: () => (
-        <>
-          <Deco items={[{ t: "burst", x: 64, y: -10, s: 58, c: 3, spin: 50 }, { t: "circle", x: -20, y: 76, s: 50, c: 1, d: 2 }]} />
-          <div className={styles.copy}>
-            <p className={`${styles.eyebrow} ${styles.rise}`}>Giải thưởng của mình <Demo on={wrappedAwards.placeholder} /></p>
-            <div className={styles.awards}>
-              {wrappedAwards.items.map((a, i) => (
-                <div key={a.title} className={styles.award} style={{ ...st(i + 1), "--r": `${[-2.5, 2, -1.5, 2.5][i % 4]}deg` } as CSSProperties}>
-                  <span className={styles.awardIcon}>{a.icon}</span>
-                  <span><small>{a.title}</small><b>{a.who}</b><em>{a.note}</em></span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </>
-      ),
-    },
-    { id: "summary", tone: "hot", render: () => null },
+    { id: "summary", tone: "plum", render: () => null },
   ];
 }
 
 function SummaryCard({ s, onShare, status }: { s: WrappedStats; onShare: () => void; status: string }) {
+  const d = wrappedData;
+  const wins = [
+    ["Nhắn nhiều nhất", duel(d.messages).winner],
+    ["Nhớ nhiều nhất", duel(d.nho).winner],
+    ["Yêu nhiều nhất", duel(d.yeu).winner],
+    ["Gọi nhiều nhất", duel(d.calls).winner],
+  ] as const;
   return (
     <>
-      <Deco items={[{ t: "burst", x: 66, y: -6, s: 50, c: 3, spin: 50 }, { t: "circle", x: -14, y: 84, s: 44, c: 2, d: 2 }]} />
-      <div className={styles.copy}>
+      <PhotoBg src={s.photos.all[1]} />
+      <div className={`${styles.copy} ${styles.center}`}>
         <div className={`${styles.card} ${styles.pop}`}>
-          <p className={styles.cardTop}><b>Wrapped</b> {wrappedYear}<span>{wrappedNames.him} &amp; {wrappedNames.her}</span></p>
-          <div className={styles.cardCols}>
-            <div>
-              <small>Bài hát</small>
-              <ol>{wrappedSongs.tracks.slice(0, 4).map((t, i) => <li key={t.title}><i>{i + 1}</i>{t.title}</li>)}</ol>
-            </div>
-            <div>
-              <small>Cột mốc</small>
-              <ol>{s.milestonesHit.slice(-4).reverse().map((m, i) => <li key={m}><i>{i + 1}</i>{m} ngày</li>)}</ol>
-            </div>
+          <p className={styles.cardTop}>{him} &amp; {her}<span>WRAPPED {wrappedYear}</span></p>
+          <div className={styles.cardPhotos}>
+            {[2, 5, 8].map((n) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img key={n} src={sitePath(s.photos.all[n % s.photos.all.length])} alt="" />
+            ))}
+          </div>
+          <div className={styles.cardBig}>{fmt(s.daysTogether)}<small>ngày yêu</small></div>
+          <div className={styles.cardWins}>
+            {wins.map(([label, w]) => <div key={label}><small>{label}</small><b>{w ? nameOf(w) : "Hòa"}</b></div>)}
           </div>
           <div className={styles.cardStats}>
-            <div><small>Ngày yêu</small><b>{fmt(s.daysTogether)}</b></div>
-            <div><small>Tấm ảnh</small><b>{s.photos.count}</b></div>
-            <div><small>Hoa nở</small><b>{s.tree.flowers}/16</b></div>
-            <div><small>Ngày chờ</small><b>{s.waitDays}</b></div>
+            <div><b>{fmt(d.messages.him + d.messages.her)}</b><small>tin nhắn</small></div>
+            <div><b>{d.calls.him + d.calls.her}</b><small>cuộc gọi</small></div>
+            <div><b>{s.photos.count}</b><small>tấm ảnh</small></div>
           </div>
-          <p className={styles.cardFoot}>Hẹn gặp nhau 01.01.2027 ♥</p>
+          <p className={styles.cardFoot}>Hẹn gặp nhau 01.01.2027 ♥ {wrappedData.placeholder && "· số liệu mẫu"}</p>
         </div>
-        <button type="button" className={styles.shareBtn} onClick={onShare}>{status || "Chia sẻ"}</button>
+        <button type="button" className={styles.shareBtn} onClick={onShare}>{status || "Chia sẻ thẻ tổng kết"}</button>
       </div>
     </>
   );
@@ -364,7 +328,7 @@ export function Wrapped() {
     };
   }, [next, prev, close]);
 
-  if (!stats || count === 0) return <div className={`${styles.root} ${font.variable}`} />;
+  if (!stats || count === 0) return <div className={styles.root} />;
 
   const slide = slides[index];
   const last = index === count - 1;
@@ -378,17 +342,17 @@ export function Wrapped() {
     }, 220);
   };
   const onUp = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const p = press.current;
+    const pr = press.current;
     press.current = null;
     if (holdTimer.current) clearTimeout(holdTimer.current);
     setPaused(false);
-    if (!p) return;
-    const dx = e.clientX - p.x;
-    const dy = e.clientY - p.y;
+    if (!pr) return;
+    const dx = e.clientX - pr.x;
+    const dy = e.clientY - pr.y;
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
       if (dx < 0) next();
       else prev();
-    } else if (!p.held) {
+    } else if (!pr.held) {
       const w = e.currentTarget.querySelector("[data-frame]")?.getBoundingClientRect() ?? e.currentTarget.getBoundingClientRect();
       if (e.clientX - w.left < w.width * 0.35) prev();
       else next();
@@ -412,8 +376,9 @@ export function Wrapped() {
   };
 
   return (
-    <div className={`${styles.root} ${font.variable}`} onPointerDown={onDown} onPointerUp={onUp} onPointerCancel={onCancel} onPointerLeave={onCancel}>
+    <div className={styles.root} onPointerDown={onDown} onPointerUp={onUp} onPointerCancel={onCancel} onPointerLeave={onCancel}>
       <div className={`${styles.frame} ${styles[slide.tone]}`} data-frame>
+        <div className={styles.aurora} aria-hidden><i /><i /></div>
         <div className={styles.progress} aria-hidden>
           {slides.map((sl, i) => (
             <span key={sl.id} className={styles.seg}>
@@ -427,7 +392,7 @@ export function Wrapped() {
         </div>
 
         <header className={styles.top}>
-          <span className={styles.brand}><i>♥</i> Wrapped {wrappedYear}</span>
+          <span className={styles.brand}>MKT · WRAPPED {wrappedYear}</span>
           <button type="button" className={styles.close} onClick={close} aria-label="Đóng">✕</button>
         </header>
 
